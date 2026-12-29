@@ -25,6 +25,9 @@ spec:
     configs:
       cm:
         kustomize.buildOptions: --load-restrictor LoadRestrictionsNone
+        # 집에는 외부 IP 를 주는 장비가 없어 Ingress 주소가 늘 비어 있다. 그대로 두면 앱이 계속 Progressing 으로 보인다
+        resource.customizations.health.networking.k8s.io_Ingress: |
+          return {status = "Healthy", message = "127.0.0.1:8000"}
       params:
         server.insecure: true
       ssh:

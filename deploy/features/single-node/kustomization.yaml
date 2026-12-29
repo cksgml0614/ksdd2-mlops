@@ -46,6 +46,10 @@ patches:
   - target: {kind: Deployment, name: ^model-server$}
     patch: |-
       - {op: remove, path: /metadata/annotations/argocd.argoproj.io~1sync-wave}
+  # 이미지가 없을 때 시작된 사진 정리 작업이 계속 남아 다음 작업을 막지 않게 한다
+  - target: {kind: CronJob, name: ^inference-retention$}
+    patch: |-
+      - {op: add, path: /spec/jobTemplate/spec/activeDeadlineSeconds, value: 600}
   # 재학습할 때만 켠다 (infra/home/retrain.sh). 평소에는 0대
   - target: {kind: Deployment, name: ^(trainer|model-server-canary)$}
     patch: |-

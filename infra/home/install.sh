@@ -259,6 +259,11 @@ spec:
         - {name: src, hostPath: {path: /opt/zerodefect/.assets, type: Directory}}
 Y
         kubectl -n $ns wait --for=condition=complete job/load-assets --timeout=900s
+        say "$ns: 모델 등록 (서버가 다시 뜰 때 등록한다. 두 서버가 동시에 등록하지 않게 하나씩)"
+        kubectl -n $ns rollout restart deploy/model-server
+        kubectl -n $ns rollout status deploy/model-server --timeout=600s
+        kubectl -n $ns rollout restart deploy/api
+        kubectl -n $ns rollout status deploy/api --timeout=600s
     done
 }
 
