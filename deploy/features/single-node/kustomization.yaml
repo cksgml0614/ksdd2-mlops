@@ -42,6 +42,10 @@ patches:
   - target: {kind: Deployment, name: ^inspection-publisher$}
     patch: |-
       - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 50m, memory: 64Mi}}
+  # 처음 설치할 때 모델 서버만 먼저 띄우면, 아직 없는 저장 공간과 DB 를 기다리다 멈춘다. 모두 같이 만든다
+  - target: {kind: Deployment, name: ^model-server$}
+    patch: |-
+      - {op: remove, path: /metadata/annotations/argocd.argoproj.io~1sync-wave}
   # 재학습할 때만 켠다 (infra/home/retrain.sh). 평소에는 0대
   - target: {kind: Deployment, name: ^(trainer|model-server-canary)$}
     patch: |-
