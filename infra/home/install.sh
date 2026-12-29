@@ -227,6 +227,8 @@ step_data() {   # 데이터셋 · 모델 · 가중치를 띄운 환경의 볼륨
     (cd /opt/zerodefect/.assets && sha256sum -c SHA256SUMS) || die "파일이 깨졌습니다"
     for ns in $ENVS; do
         kubectl -n $ns delete job load-assets --ignore-not-found
+        kubectl -n $ns create configmap load-assets --from-file=../../deploy/base/line-simulator/split_dataset.py \
+            --dry-run=client -o yaml | kubectl -n $ns apply -f -
         kubectl -n $ns apply -f - <<Y
 apiVersion: batch/v1
 kind: Job
@@ -244,9 +246,11 @@ spec:
             - sh
             - -euc
             - |
-              rm -rf /a/dataset /a/models /a/cache /a/.ref
+              rm -rf /a/dataset /a/line-datasets /a/models /a/cache /a/.ref
               mkdir -p /a/dataset /a/models /a/cache
               tar -xzf /src/dataset/ksdd2-dataset.tar.gz -C /a/dataset
+              python /split/split_dataset.py /a/dataset /a/line-datasets \$(seq -f line-%g 0 9)   # 라인마다 보낼 사진
+              cp /a/dataset/coco.json /a/line-datasets/
               tar -xzf /src/weights/pretrained-weights.tar.gz -C /a/cache
               cp /src/models/*/*.tar.gz /a/models/
               cp /app/local/assets.json /a/assets.json
@@ -254,9 +258,11 @@ spec:
           volumeMounts:
             - {name: a, mountPath: /a}
             - {name: src, mountPath: /src, readOnly: true}
+            - {name: split, mountPath: /split}
       volumes:
         - {name: a, persistentVolumeClaim: {claimName: ksdd2-assets-shared}}
         - {name: src, hostPath: {path: /opt/zerodefect/.assets, type: Directory}}
+        - {name: split, configMap: {name: load-assets}}
 Y
         kubectl -n $ns wait --for=condition=complete job/load-assets --timeout=900s
         say "$ns: 모델 등록 (서버가 다시 뜰 때 등록한다. 두 서버가 동시에 등록하지 않게 하나씩)"

@@ -30,3 +30,11 @@ patches:
     patch: |-
       - {op: test, path: /spec/template/spec/containers/0/args/5, value: "--cluster.peer=alertmanager-1.alertmanager:9094"}
       - {op: remove, path: /spec/template/spec/containers/0/args/5}
+  # RabbitMQ 지표: security 를 쓰지 않으므로 그 안의 rabbitmq-metrics 규칙 대신 여기서 연다
+  - target: {kind: NetworkPolicy, name: ^rabbitmq$}
+    patch: |-
+      - op: add
+        path: /spec/ingress/-
+        value:
+          from: [{podSelector: {matchLabels: {app: prometheus}}}]
+          ports: [{protocol: TCP, port: 15692}]
