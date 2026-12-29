@@ -1,0 +1,32 @@
+# 서버 한 대 + 모니터링 · 경보 · 재학습 일정. single-node 대신 이것을 overlay 의 components 맨 마지막에 넣는다.
+# prod 가 쓰고, stage 만 띄우는 집에서는 stage 가 쓴다 (infra/home/features.sh 가 바꾼다).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ../observability/node-exporter.yaml
+components:
+  - ../retrain
+  - ../observability
+  - ../single-node
+patches:
+  - target: {kind: (StatefulSet|Deployment), name: ^(prometheus|grafana)$}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 1}
+  # Alertmanager 1대: 없는 두 번째를 찾지 않게 한다
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: api
+                env:
+                  - name: ALERTMANAGER_URLS
+                    value: http://alertmanager-0.alertmanager:9093
+  - target: {kind: StatefulSet, name: ^alertmanager$}
+    patch: |-
+      - {op: test, path: /spec/template/spec/containers/0/args/5, value: "--cluster.peer=alertmanager-1.alertmanager:9094"}
+      - {op: remove, path: /spec/template/spec/containers/0/args/5}

@@ -1,0 +1,18 @@
+# 안 쓰는 기능(LLM · 로그 수집 · 학습 서버 · 장애 주입)을 작은 모의 서버 하나가 대신해, 꺼 두어도 화면이 비지 않게 한다.
+# 켠 기능은 실제 것이 이긴다: LLM · 로그 · 장애 주입은 env 가 demo-urls 보다 앞서고, 학습은 infra/home/retrain.sh 가 Service 를 실제 서버로 돌린다.
+# 검사 · 이력 · 모니터링 지표는 흉내 내지 않는다. 가짜 정상 값이 실제 장애를 가릴 수 있다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - demo.yaml
+configMapGenerator:
+  - name: demo-server
+    files: [demo.py]
+patches:
+  - target: {kind: Deployment, name: ^api$}
+    patch: |-
+      - {op: test, path: /spec/template/spec/containers/0/name, value: api}
+      - {op: add, path: /spec/template/spec/containers/0/envFrom, value: [{configMapRef: {name: demo-urls}}]}
+  - target: {kind: Service, name: ^trainer$}
+    patch: |-
+      - {op: replace, path: /spec/selector/app, value: demo}

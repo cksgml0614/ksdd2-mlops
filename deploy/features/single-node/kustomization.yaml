@@ -1,0 +1,66 @@
+# 서버 한 대(집)용: 복제본을 1개로 줄이고 여러 노드가 있어야 하는 설정을 바꾼다. overlay 의 components 맨 마지막에 넣는다.
+# 여기에 없는 이름은 그냥 넘어가므로 stage · prod 가 같이 쓴다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  # 자동 확장과 중단 보호는 2대 이상일 때만 뜻이 있다
+  - target: {kind: HorizontalPodAutoscaler}
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata: {name: all}
+  - target: {kind: PodDisruptionBudget}
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: {name: all}
+  - target: {kind: Deployment, name: ^(api|web|mlflow|model-server|inspection-publisher|inspection-consumer)$}
+    patch: |-
+      - {op: add, path: /spec/replicas, value: 1}
+  - target: {kind: StatefulSet, name: ^(rabbitmq|alertmanager)$}
+    patch: |-
+      - {op: add, path: /spec/replicas, value: 1}
+  # 모니터링은 single-node-full 이 켠다
+  - target: {kind: (StatefulSet|Deployment), name: ^(prometheus|grafana)$}
+    patch: |-
+      - {op: add, path: /spec/replicas, value: 0}
+  # 예약량을 실제 사용량에 맞춘다 (잰 값: 모델 서버 830Mi, api 184Mi, mlflow 250Mi, consumer 172Mi, publisher 39Mi). 상한은 그대로 둔다
+  - target: {kind: Deployment, name: ^model-server$}
+    patch: |-
+      - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 500m, memory: 1Gi}}
+  - target: {kind: Deployment, name: ^api$}
+    patch: |-
+      - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 250m, memory: 256Mi}}
+  - target: {kind: Deployment, name: ^mlflow$}
+    patch: |-
+      - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 100m, memory: 320Mi}}
+  - target: {kind: Deployment, name: ^inspection-consumer$}
+    patch: |-
+      - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 100m, memory: 192Mi}}
+  - target: {kind: Deployment, name: ^inspection-publisher$}
+    patch: |-
+      - {op: replace, path: /spec/template/spec/containers/0/resources/requests, value: {cpu: 50m, memory: 64Mi}}
+  # 재학습할 때만 켠다 (infra/home/retrain.sh). 평소에는 0대
+  - target: {kind: Deployment, name: ^(trainer|model-server-canary)$}
+    patch: |-
+      - {op: add, path: /spec/replicas, value: 0}
+  - target: {kind: Cluster, name: ^zd-pg$}
+    patch: |-
+      - {op: replace, path: /spec/instances, value: 1}
+      - {op: remove, path: /spec/affinity}
+  # 공유 저장소(SeaweedFS) 대신 서버 디스크. 파드가 모두 한 노드에 있어 ReadWriteOnce 로도 같이 쓸 수 있다
+  - target: {kind: PersistentVolumeClaim}
+    patch: |-
+      - {op: replace, path: /spec/storageClassName, value: local-path}
+      - {op: replace, path: /spec/accessModes, value: [ReadWriteOnce]}
+  # RabbitMQ 1대: 나머지 2대를 기다리지 않게 한다
+  - target: {kind: ConfigMap, name: ^rabbitmq-cluster$}
+    patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: rabbitmq-cluster}
+      data:
+        20-cluster.conf: |
+          default_queue_type = quorum

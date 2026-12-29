@@ -1,4 +1,4 @@
-# stage: main 머지 후 Tekton 이 이미지 태그를 자동으로 올린다
+# stage (집): main 머지 후 Tekton 이 이미지 태그를 자동으로 올린다. 모니터링 · 재학습 일정은 single-node-full 을 쓸 때만 켜진다 (infra/home/features.sh)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: stage
@@ -6,33 +6,23 @@ resources:
   - namespace.yaml
   - ../../base
   - ingress.yaml
-  - ksdd2-secret.sealed.yaml
   - cluster-read.yaml
-  - ../../features/observability/node-exporter.yaml
 components:
-  - ../../features/security
   - ../../features/async
   - ../../features/model-server
-  - ../../features/retrain
-  - ../../features/observability
-  - ../../features/logging
-  - ../../features/llm
-  - ../../features/gpu-trainer
-  - ../../features/chaos
+  - ../../features/demo   # 아래에서 끈 기능을 예시로 대신한다
+  # 고르는 기능: infra/home/features.sh 가 앞의 # 를 떼고 붙인다
+  # - ../../features/llm-host
+  # - ../../features/logging
+  - ../../features/single-node-full
 images:
   - name: registry.zerodefect.internal:5000/ksdd2/app
     newTag: "d2ec9e30f410"
   - name: registry.zerodefect.internal:5000/ksdd2/web
     newTag: "d2ec9e30f410"
-  - name: registry.zerodefect.internal:5000/ksdd2/trainer
-    newTag: "d2ec9e30f410"
-
-replicas:   # GPU 1대를 prod 가 쓰는 동안 stage 의 LLM · 학습 서버를 끈다
-  - {name: llm, count: 0}
-  - {name: trainer, count: 0}
 
 patches:
-  # Grafana Live 는 접속 주소와 ROOT_URL 이 다르면 403 으로 거절한다 (base 값은 DEV 주소)
+  # Grafana Live 는 접속 주소와 ROOT_URL 이 다르면 403 으로 거절한다
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
@@ -45,7 +35,7 @@ patches:
               - name: grafana
                 env:
                   - name: GF_SERVER_ROOT_URL
-                    value: https://stage.zerodefect.bond/grafana/
+                    value: http://stage.localhost:8000/grafana/
   - patch: |-
       apiVersion: batch/v1
       kind: CronJob

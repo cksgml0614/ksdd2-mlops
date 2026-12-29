@@ -10,6 +10,10 @@ spec:
   destination: {server: https://kubernetes.default.svc, namespace: prod}
   ignoreDifferences:
     - {group: apps, kind: StatefulSet, name: line, jsonPointers: [/spec/replicas]}
+    # 재학습할 때만 손으로 켜고 끈다 (single-node)
+    - {group: apps, kind: Deployment, name: trainer, jsonPointers: [/spec/replicas]}
+    - {group: apps, kind: Deployment, name: model-server-canary, jsonPointers: [/spec/replicas]}
+    - {kind: Service, name: trainer, jsonPointers: [/spec/selector/app]}   # 학습을 켜면 모의 서버에서 실제 학습 서버로 바뀐다
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     syncOptions: [RespectIgnoreDifferences=true]

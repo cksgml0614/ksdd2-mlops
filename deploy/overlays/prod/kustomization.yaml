@@ -1,4 +1,4 @@
-# prod: 관리자가 stage 에서 확인한 태그를 PR 로 올린다
+# prod (집): stage 에서 확인한 태그를 PR 로 올린다
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: prod
@@ -6,30 +6,23 @@ resources:
   - namespace.yaml
   - ../../base
   - ingress.yaml
-  - ksdd2-secret.sealed.yaml
   - cluster-read.yaml
-  - node-exporter.yaml
-# stage 와 같은 기능. GPU 가 1대라 llm · trainer 는 prod 에서만 켠다 (stage 는 0대)
 components:
-  - ../../features/security
   - ../../features/async
   - ../../features/model-server
-  - ../../features/retrain
-  - ../../features/observability
-  - ../../features/logging
-  - ../../features/llm
-  - ../../features/gpu-trainer
-  - ../../features/chaos   # 발표용: 발표가 끝나면 이 줄을 지운다 (장애 주입 버튼과 서비스가 사라짐)
+  - ../../features/demo   # 아래에서 끈 기능을 예시로 대신한다
+  # 고르는 기능: infra/home/features.sh 가 앞의 # 를 떼고 붙인다
+  # - ../../features/llm-host
+  # - ../../features/logging
+  - ../../features/single-node-full
 images:
   - name: registry.zerodefect.internal:5000/ksdd2/app
     newTag: "d2ec9e30f410"
   - name: registry.zerodefect.internal:5000/ksdd2/web
     newTag: "d2ec9e30f410"
-  - name: registry.zerodefect.internal:5000/ksdd2/trainer
-    newTag: "d2ec9e30f410"
 
 patches:
-  # Grafana Live 는 접속 주소와 ROOT_URL 이 다르면 403 으로 거절한다 (base 값은 DEV 주소)
+  # Grafana Live 는 접속 주소와 ROOT_URL 이 다르면 403 으로 거절한다
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
@@ -42,16 +35,7 @@ patches:
               - name: grafana
                 env:
                   - name: GF_SERVER_ROOT_URL
-                    value: https://prod.zerodefect.bond/grafana/
-  # 네트워크 정책을 처음 넣을 때 모두 한 번에 적용한다. 일부만 먼저(순서 -1) 들어가면 MLflow 가 DB 에 못 붙고,
-  # 모델 서버가 MLflow 를 기다리느라 배포가 멈춘다
-  - target: {kind: NetworkPolicy}
-    patch: |-
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        name: all
-        annotations: {argocd.argoproj.io/sync-wave: "-1"}
+                    value: http://prod.localhost:8000/grafana/
   # 검사 사진 자동 정리: stage 와 같게 실제로 지운다
   - patch: |-
       apiVersion: batch/v1

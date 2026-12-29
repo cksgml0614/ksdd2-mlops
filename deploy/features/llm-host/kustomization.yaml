@@ -1,0 +1,19 @@
+# LLM 을 클러스터 밖(infra/home/llm.sh)에서 돌릴 때 켠다. 서버 IP 가 바뀌어도 되게 파드가 뜰 때의 노드 IP 를 쓴다
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: api
+                env:
+                  - name: HOST_IP
+                    valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+                  - name: LLM_BASE_URL
+                    value: http://$(HOST_IP):8090
