@@ -59,12 +59,16 @@ WSL 은 창을 모두 닫으면 멈출 수 있으니 Ubuntu 창 하나는 열어
 
 ## 설치
 
-먼저 띄울 환경과 기능을 고르고 커밋합니다 (아래 '환경과 기능 고르기').
+내려받은 뒤 띄울 환경과 기능을 고르고 커밋합니다 (아래 '환경과 기능 고르기'). 처음 값(stage 만, LLM · 로그 끔)을 그대로 쓰면 커밋할 것이 없으니 넘어갑니다.
 
 ```bash
+git clone -b phase2-local https://github.com/cksgml0614/ksdd2-mlops.git
+cd ksdd2-mlops/infra/home
 ./features.sh
 git commit -am "집 서버에서 쓸 기능 선택"
 ```
+
+`모델_데이터_assets.tar`(약 500MB)는 저장소에 없으므로 따로 받아 둡니다. 7번에서 씁니다.
 
 이 폴더에서 차례로 실행합니다. 실패하면 고친 뒤 같은 단계를 다시 실행하면 됩니다.
 
@@ -125,7 +129,15 @@ PC 사양에 맞는 것만 켭니다. `사용 안 함`으로 두면 모의 서�
 | 재학습 | 메모리 1GB 이상 | `./retrain.sh on` | 2분쯤 진행되는 모습만. 모델은 생기지 않음 |
 | 장애 주입 | 서버 여러 대 | 한 대에서는 못 켬 | 기록만 진행. 확인 글자는 `demo` |
 
-- `features.sh` 는 `deploy/overlays/{stage,prod}/kustomization.yaml` 만 고칩니다. 설치한 뒤에 바꾸면 커밋해서 main 에 올리고 `./install.sh apps` 를 다시 실행합니다.
+- `features.sh` 는 `deploy/overlays/{stage,prod}/kustomization.yaml` 만 고칩니다. 설치한 뒤에 바꿀 때는 아래 순서로 합니다. 빌드가 이미지 태그를 집 Gitea 에 커밋해 두므로 먼저 받아야 올라갑니다.
+
+  ```bash
+  git pull --ff-only ssh://git@git.zerodefect.internal:2222/zerodefect/ksdd2-mlops.git main
+  ./features.sh
+  git commit -am "집 서버에서 쓸 기능 변경"
+  git push ssh://git@git.zerodefect.internal:2222/zerodefect/ksdd2-mlops.git HEAD:main
+  ./install.sh apps
+  ```
 - 둘 다 띄우다가 `stage 만`으로 바꾸면 prod 는 저절로 지워지지 않습니다. `kubectl -n argocd delete application ksdd2-prod` 다음에 `kubectl delete ns prod` 를 실행합니다. **prod 의 DB 와 사진도 함께 지워집니다.**
 - 예시에는 `[예시]` 가 붙습니다. `deploy/features/demo/demo.yaml` 의 `DEMO_MARK` 를 `""` 로 바꾸면 붙지 않습니다.
 - 검사 · 이력 · 모니터링 지표는 언제나 실제 값입니다. 가짜 정상 값이 실제 장애를 가리지 않게 하기 위해서입니다.
